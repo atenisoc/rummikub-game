@@ -1,0 +1,44 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Rummikub</title>
+  <style>
+.group { display: flex; border: 1px dashed #aaa; margin: 5px; padding: 5px; }
+ .group:empty {
+    display: none;
+  }
+    body { font-family: sans-serif; }
+    .rack, .board {
+      display: flex;
+      flex-wrap: wrap;
+      border: 2px solid #000;
+      padding: 10px;
+      min-height: 80px;
+      margin-bottom: 20px;
+    }
+    .tile {
+      width: 40px;
+      height: 60px;
+      border: 1px solid #999;
+      border-radius: 5px;
+      margin: 5px;
+      text-align: center;
+      line-height: 60px;
+      font-weight: bold;
+      background-color: #f9f9f9;
+      cursor: grab;
+    }
+  </style>
+</head>
+<body>
+<div id='result-box' style='font-weight: bold; margin: 10px;'></div>
+  <h1>Rummikub Rack</h1>
+  <div id="player-rack" class="rack"></div>
+  <h2>Board</h2>
+  <div id="board" class="board"></div>
+
+  <script src="main.js"></script>
+</body>
+</html>

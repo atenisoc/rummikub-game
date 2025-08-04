@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>ラミーキューブ盤面</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      background: #f4f4f4;
+    }
+    .container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      background: #2c3e50;
+      color: white;
+      padding: 10px 20px;
+      text-align: center;
+    }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .board {
+      display: flex;
+      flex-wrap: wrap;
+      width: 90%;
+      height: 300px;
+      background: white;
+      border: 2px solid #333;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 30px;
+    }
+    .rack {
+      display: flex;
+      flex-wrap: wrap;
+      width: 90%;
+      height: 120px;
+      background: #ddd;
+      border: 2px solid #888;
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .tile {
+      width: 40px;
+      height: 60px;
+      background: #fff;
+      border: 1px solid #555;
+      border-radius: 4px;
+      margin: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ラミーキューブ - Web版</h1>
+    </header>
+    <main>
+      <div class="board" id="board">
+        <!-- ボード上のタイルが並ぶ -->
+      </div>
+      <div class="rack" id="player-rack">
+        <!-- プレイヤーの手持ちタイルが並ぶ -->
+      </div>
+    </main>
+  </div>
+  <script src="main.js"></script>
+</body>
+</html>
