@@ -1,85 +1,445 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <title>Rummikub</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rummikub v2 Prototype</title>
   <style>
-    .group {
-      display: flex;
-      border: 1px dashed #aaa;
-      margin: 5px;
-      padding: 5px;
+    /* ===== 基本レイアウトと色設定 ===== */
+    :root {
+      --tile-w: 44px; /* タイル幅 */
+      --tile-h: 62px; /* タイル高さ */
+      --gap: 6px;     /* タイル間の隙間 */
     }
-    .group:empty {
-      display: none;
-    }
-    body {
-      font-family: sans-serif;
-    }
-    .rack, .board {
-      display: flex;
-      flex-wrap: wrap;
-      border: 2px solid #000;
-      padding: 10px;
-      min-height: 80px;
-      margin-bottom: 20px;
-    }
-    .tile {
-      width: 40px;
-      height: 60px;
-      border: 1px solid #999;
-      border-radius: 5px;
-      margin: 5px;
-      text-align: center;
-      line-height: 60px;
-      font-weight: bold;
-      background-color: #f9f9f9;
-      cursor: grab;
-    }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; margin: 16px; }
 
-    /* ✅ ボタン枠と色付きボタン */
-    .button-box {
-      margin: 10px 0;
-      display: flex;
-      gap: 10px;
-      justify-content: flex-start;
-    }
-    .button-box button {
-      padding: 8px 16px;
-      font-size: 16px;
-      font-weight: bold;
-      border: none;
-      border-radius: 5px;
-      cursor: pointer;
-      color: white;
-    }
-    .button-pass {
-      background-color: #888;
-    }
-    .button-end {
-      background-color: #28a745;
-    }
-    .button-reset {
-      background-color: #dc3545;
-    }
+    /* ===== タイトルや見出し ===== */
+    h1 { margin: 8px 0 12px; font-size: 20px; }
+    h2 { margin: 20px 0 8px; font-size: 18px; }
+    h3 { margin: 12px 0 8px; font-size: 16px; }
+
+    /* ===== ツールバーとボタン ===== */
+    .toolbar { display: grid; grid-template-columns: repeat(auto-fill,minmax(140px,1fr)); gap: 8px; margin-bottom: 12px; }
+    .toolbar button { border: 0; padding: 8px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .btn-pass { background: #6c757d; color: #fff; }
+    .btn-end { background: #28a745; color: #fff; }
+    .btn-reset { background: #dc3545; color: #fff; }
+    .btn-sort { background: #0d6efd; color: #fff; }
+    .btn-validate { background: #20c997; color: #fff; }
+
+    /* ===== ステータス表示 ===== */
+    .status { font-weight: 800; margin: 6px 0 8px; min-height: 1.4em; }
+    .meta { font-size: 12px; color: #444; margin-bottom: 10px; }
+
+    /* ===== 2カラムレイアウト（左：盤面/手札、右：ログ） ===== */
+    .layout { display: grid; grid-template-columns: 1fr 320px; gap: 16px; align-items: start; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+    /* ===== ラック（手札）とボード（場） ===== */
+    .rack, .board { border: 2px solid #000; padding: 10px; display: flex; flex-wrap: wrap; gap: var(--gap); border-radius: 10px; min-height: 88px; }
+    .board { min-height: 120px; }
+
+    /* ===== グループ（セットやラン） ===== */
+    .group { display: flex; align-items: center; gap: var(--gap); border: 2px dashed #aaa; border-radius: 10px; padding: 8px; background: #fff; position: relative; }
+    .group.valid { border-color: #28a745; box-shadow: 0 0 0 3px rgba(40,167,69,.15) inset; }
+    .group.invalid { border-color: #dc3545; box-shadow: 0 0 0 3px rgba(220,53,69,.12) inset; }
+    .group.partial { border-color: #999; }
+
+    /* ===== タイル ===== */
+    .tile { width: var(--tile-w); height: var(--tile-h); border: 1px solid #bbb; border-radius: 6px; display: grid; place-items: center; font-weight: 900; background: #fafafa; user-select: none; cursor: grab; }
+    .tile.dragging { opacity: 0.6; transform: scale(0.98); }
+    .tile.ai { opacity: .85; cursor: default; } /* AIの手札（ドラッグ不可） */
+
+    /* タイル色ごとの装飾 */
+    .tile[data-color="red"] { color: #e31b23; border-color: #f2a3a6; background: #fff7f7; }
+    .tile[data-color="blue"] { color: #1565c0; border-color: #9ab6e6; background: #f6f9ff; }
+    .tile[data-color="orange"] { color: #ef6c00; border-color: #f4c49b; background: #fff9f3; }
+    .tile[data-color="black"] { color: #111; border-color: #c9c9c9; background: #f2f2f2; }
+
+    /* ===== ログパネル ===== */
+    .panel { border: 2px solid #000; border-radius: 10px; padding: 10px; background: #fff; }
+    .log { max-height: 360px; overflow: auto; display: grid; gap: 6px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+    .log .entry { border-left: 4px solid #999; padding-left: 8px; }
+    .log .you  { border-color: #0d6efd; }
+    .log .ai   { border-color: #6f42c1; }
+    .log .sys  { border-color: #198754; }
   </style>
 </head>
 <body>
-
-  <!-- ✅ ボタンはタイトルの上、左寄せ -->
-  <div id="button-box" class="button-box">
-    <button class="button-pass" onclick="onPass()">Pass（パス）</button>
-    <button class="button-end" onclick="onEnd()">End Turn（終了）</button>
-    <button class="button-reset" onclick="onReset()">Reset（リセット）</button>
+  <!-- ===== ツールバー ===== -->
+  <div class="toolbar">
+    <button class="btn-pass" id="btn-pass">Pass（1枚ドロー＆ターン終了）</button>
+    <button class="btn-end" id="btn-end">End Turn（終了）</button>
+    <button class="btn-reset" id="btn-reset">Reset（リセット）</button>
+    <button class="btn-sort" id="btn-sort-color">Sort: 色→数</button>
+    <button class="btn-sort" id="btn-sort-number">Sort: 数→色</button>
+    <button class="btn-validate" id="btn-validate">Validate（検証）</button>
   </div>
 
-  <div id='result-box' style='font-weight: bold; margin: 10px;'></div>
-  <h1>Rummikub Rack</h1>
-  <div id="player-rack" class="rack"></div>
+  <div id="status" class="status"></div>
+  <div id="meta" class="meta"></div>
 
-  <h2>Board</h2>
-  <div id="board" class="board"></div>
+  <div class="layout">
+    <div class="zones">
+      <!-- ===== 人間プレイヤー ===== -->
+      <section>
+        <h1>あなたの手札（Human）</h1>
+        <div id="player-rack" class="rack" aria-label="player rack"></div>
+      </section>
 
-  <script src="main.js"></script>
+      <!-- ===== 場（ボード） ===== -->
+      <section>
+        <h2>Board（場）</h2>
+        <div id="board" class="board" aria-label="board"></div>
+        <div class="meta">ルール（検証段階）: 同数セットは色が全て異なる3〜4枚。ランは同色で連番3枚以上。ジョーカー未実装。</div>
+      </section>
+
+      <!-- ===== AI 3名（検証のため中身表示） ===== -->
+      <section class="players">
+        <h2>AI Hands（検証用に表示中）</h2>
+        <div class="ai-row">
+          <h3>AI #1</h3>
+          <div id="ai1-rack" class="rack" aria-label="ai1 rack"></div>
+        </div>
+        <div class="ai-row">
+          <h3>AI #2</h3>
+          <div id="ai2-rack" class="rack" aria-label="ai2 rack"></div>
+        </div>
+        <div class="ai-row">
+          <h3>AI #3</h3>
+          <div id="ai3-rack" class="rack" aria-label="ai3 rack"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== ログ / 経緯ボード ===== -->
+    <aside class="panel">
+      <h2>Action Log（経緯）</h2>
+      <div id="log" class="log" aria-live="polite"></div>
+    </aside>
+  </div>
+
+  <script>
+    // =============================
+    // 設定・ユーティリティ
+    // =============================
+    const COLORS = ["red", "blue", "orange", "black"]; // Jokerは後で
+    const DEBUG_SHOW_AI = true; // 検証段階: AIの手札を画面に表示
+
+    const uid = () => Math.random().toString(36).slice(2, 10);
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // ログ出力
+    const Log = {
+      el: null,
+      push(type, text) {
+        const row = document.createElement('div');
+        row.className = `entry ${type}`; // you / ai / sys
+        const t = new Date();
+        row.textContent = `[${t.toLocaleTimeString()}] ${text}`;
+        this.el.appendChild(row);
+        this.el.scrollTop = this.el.scrollHeight;
+      }
+    };
+
+    // =============================
+    // タイル生成（ジョーカーなし）
+    // 2セット × 4色 × 1..13 = 104枚
+    // =============================
+    function generateTiles() {
+      const tiles = [];
+      for (let set = 0; set < 2; set++) {
+        for (const color of COLORS) {
+          for (let n = 1; n <= 13; n++) {
+            tiles.push({ id: uid(), color, number: n });
+          }
+        }
+      }
+      return shuffle(tiles);
+    }
+
+    // 指定人数に配る（各14枚）
+    function dealToPlayers(pool, playerCount = 4, handSize = 14) {
+      const hands = Array.from({ length: playerCount }, () => []);
+      for (let p = 0; p < playerCount; p++) {
+        for (let i = 0; i < handSize; i++) {
+          hands[p].push(pool.shift());
+        }
+      }
+      return hands;
+    }
+
+    // =============================
+    // レンダリング
+    // =============================
+    function tileEl(tile, { draggable = true } = {}) {
+      const div = document.createElement('div');
+      div.className = 'tile' + (draggable ? '' : ' ai');
+      div.textContent = tile.number;
+      div.dataset.id = tile.id;
+      div.dataset.color = tile.color;
+      div.dataset.number = String(tile.number);
+      div.draggable = !!draggable;
+      if (draggable) {
+        div.addEventListener('dragstart', onDragStart);
+        div.addEventListener('dragend', onDragEnd);
+      }
+      return div;
+    }
+
+    function renderRack(rackId, tiles, { draggable = true } = {}) {
+      const rack = document.getElementById(rackId);
+      rack.innerHTML = '';
+      tiles.forEach(t => rack.appendChild(tileEl(t, { draggable })));
+    }
+
+    function ensureGroupId(el) { if (!el.id) el.id = `group-${uid()}`; return el.id; }
+
+    // 空のグループを一掃（ゴミ枠対策）
+    function cleanupEmptyGroups() {
+      document.querySelectorAll('#board .group').forEach(g => {
+        if (g.querySelectorAll('.tile').length === 0) g.remove();
+      });
+    }
+
+    // =============================
+    // Drag & Drop（人間のみ）
+    // =============================
+    function enableDropZone(zoneId) {
+      const zone = document.getElementById(zoneId);
+      zone.addEventListener('dragover', e => e.preventDefault());
+      zone.addEventListener('drop', onDrop);
+    }
+
+    function onDragStart(e) {
+      const t = e.target;
+      const parent = t.parentElement;
+      const payload = { id: t.dataset.id };
+      e.dataTransfer.setData('application/json', JSON.stringify(payload));
+      ensureGroupId(parent);
+      e.dataTransfer.setData('source-id', parent.id);
+      t.classList.add('dragging');
+    }
+
+    function onDragEnd(e) {
+      e.target.classList.remove('dragging');
+      const p = e.target.parentElement;
+      if (p && p.classList.contains('group') && p.children.length === 0) p.remove();
+      checkBoardValidity();
+    }
+
+    function onDrop(e) {
+      e.preventDefault();
+      const zone = e.currentTarget;
+      const data = JSON.parse(e.dataTransfer.getData('application/json'));
+      const sourceId = e.dataTransfer.getData('source-id');
+      const dragged = document.querySelector(`.tile[data-id="${data.id}"]`);
+      if (!dragged) return;
+
+      if (zone.id === 'board') {
+        // 既存グループ上か？（矩形内ヒット）
+        const groups = Array.from(zone.querySelectorAll('.group'));
+        const { clientX: x, clientY: y } = e;
+        let found = null;
+        for (const g of groups) {
+          const r = g.getBoundingClientRect();
+          if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) { found = g; break; }
+        }
+        if (found) {
+          found.appendChild(dragged);
+        } else {
+          const g = document.createElement('div');
+          g.className = 'group';
+          g.id = `group-${uid()}`;
+          g.appendChild(dragged);
+          zone.appendChild(g);
+        }
+        // 元グループが空なら削除（新規作成・既存吸着のどちらでも実行）
+        const oldGroup = document.getElementById(sourceId);
+        if (oldGroup && oldGroup.classList.contains('group') && oldGroup.children.length === 0) oldGroup.remove();
+
+        cleanupEmptyGroups();
+        checkBoardValidity();
+      } else if (zone.id === 'player-rack') {
+        zone.appendChild(dragged);
+        // 元グループが空なら削除
+        const oldGroup = document.getElementById(sourceId);
+        if (oldGroup && oldGroup.classList.contains('group') && oldGroup.children.length === 0) oldGroup.remove();
+        cleanupEmptyGroups();
+        sortRack('color');
+      }
+    }
+
+    // =============================
+    // 並び替え（人間の手札）
+    // =============================
+    function sortRack(mode = 'color') {
+      const rack = document.getElementById('player-rack');
+      const tiles = Array.from(rack.querySelectorAll('.tile')).map(d => ({
+        id: d.dataset.id,
+        color: d.dataset.color,
+        number: Number(d.dataset.number)
+      }));
+      if (mode === 'color') tiles.sort((a,b) => a.color.localeCompare(b.color) || a.number - b.number);
+      else tiles.sort((a,b) => a.number - b.number || a.color.localeCompare(b.color));
+      renderRack('player-rack', tiles, { draggable: true });
+    }
+
+    // =============================
+    // セット検証
+    // =============================
+    function isValidSet(tiles) {
+      // 同じ数字、3～4枚、色は全て異なる
+      if (tiles.length < 3) return false;
+      const nums = tiles.map(t => Number(t.dataset.number));
+      const colors = tiles.map(t => t.dataset.color);
+      const allSameNumber = nums.every(n => n === nums[0]);
+      const allDifferentColor = (new Set(colors)).size === tiles.length;
+      const countOK = tiles.length >= 3 && tiles.length <= 4;
+      return allSameNumber && allDifferentColor && countOK;
+    }
+
+    function isValidRun(tiles) {
+      // 同色で連番 3枚以上（13→1 のラップ不可・重複不可）
+      if (tiles.length < 3) return false;
+      const nums = tiles.map(t => Number(t.dataset.number)).sort((a,b) => a-b);
+      const colors = tiles.map(t => t.dataset.color);
+      const sameColor = colors.every(c => c === colors[0]);
+      if (!sameColor) return false;
+      for (let i=1;i<nums.length;i++) {
+        if (nums[i] !== nums[i-1] + 1) return false;
+      }
+      if ((new Set(nums)).size !== nums.length) return false;
+      return true;
+    }
+
+    function checkBoardValidity() {
+      const groups = document.querySelectorAll('#board .group');
+      const status = document.getElementById('status');
+      const board = document.getElementById('board');
+
+      if (groups.length === 0) {
+        status.textContent = '❌ セットなし';
+        status.style.color = '#dc3545';
+        board.style.borderColor = '#000';
+        return;
+      }
+
+      let allValid = true;
+      groups.forEach(g => {
+        const tiles = Array.from(g.querySelectorAll('.tile'));
+        g.classList.remove('valid', 'invalid', 'partial');
+        if (tiles.length < 3) { g.classList.add('partial'); allValid = false; return; }
+        const ok = isValidSet(tiles) || isValidRun(tiles);
+        g.classList.add(ok ? 'valid' : 'invalid');
+        if (!ok) allValid = false;
+      });
+
+      if (allValid) { status.textContent = '✅ All sets valid（合法です）'; status.style.color = '#28a745'; board.style.borderColor = '#28a745'; }
+      else { status.textContent = '❌ Invalid set(s)（不正あり）'; status.style.color = '#dc3545'; board.style.borderColor = '#dc3545'; }
+    }
+
+    // =============================
+    // 山札 / ドロー / ターン
+    // =============================
+    const GAME = {
+      pool: [],
+      hands: [], // [0]=human, 1..3 = AIs
+    };
+
+    function updateMeta() {
+      document.getElementById('meta').textContent = `山札: ${GAME.pool.length} 枚 / 合計 104 枚（Joker未実装）`;
+    }
+
+    function drawOne(playerIndex) {
+      if (GAME.pool.length === 0) { Log.push('sys', '山札切れ：ドロー不可'); return null; }
+      const card = GAME.pool.shift();
+      GAME.hands[playerIndex].push(card);
+      updateMeta();
+      return card;
+    }
+
+    function refreshAllRacks() {
+      renderRack('player-rack', GAME.hands[0], { draggable: true });
+      renderRack('ai1-rack', GAME.hands[1], { draggable: false });
+      renderRack('ai2-rack', GAME.hands[2], { draggable: false });
+      renderRack('ai3-rack', GAME.hands[3], { draggable: false });
+    }
+
+    // 人間のパス：1枚ドローしてターン終了→AI順番に行動（簡易）
+    function onPass() {
+      const c = drawOne(0);
+      if (c) Log.push('you', `あなた: パスして1枚ドロー（${c.color}/${c.number}）`);
+      else Log.push('you', 'あなた: パス（山札切れ）');
+      refreshAllRacks();
+      aiRound();
+    }
+
+    // ターン終了：ドローせずにAIを回す（検証用）
+    function onEnd() {
+      Log.push('you', 'あなた: ターン終了');
+      aiRound();
+    }
+
+    // 簡易AI：50%でドロー、50%でパス（将来ここに出し方ロジックを追加）
+    function aiAction(i) {
+      const r = Math.random();
+      if (r < 0.5 && GAME.pool.length > 0) {
+        const c = drawOne(i);
+        Log.push('ai', `AI #${i}: ドロー（${c.color}/${c.number}）`);
+      } else {
+        Log.push('ai', `AI #${i}: パス`);
+      }
+    }
+
+    function aiRound() {
+      aiAction(1); aiAction(2); aiAction(3);
+      refreshAllRacks();
+      Log.push('sys', 'ラウンド終了：あなたのターン');
+    }
+
+    function onReset() { location.reload(); }
+
+    // =============================
+    // 起動処理：配牌＆描画
+    // =============================
+    document.addEventListener('DOMContentLoaded', () => {
+      Log.el = document.getElementById('log');
+
+      // 山札作成
+      GAME.pool = generateTiles();
+
+      // 4人分配る（あなた + AI3名）
+      GAME.hands = dealToPlayers(GAME.pool, 4, 14);
+
+      // UI初期化
+      updateMeta();
+      refreshAllRacks();
+
+      // ドロップゾーン有効化（人間のラックとボードのみ）
+      enableDropZone('player-rack');
+      enableDropZone('board');
+
+      // ボタン
+      document.getElementById('btn-pass').addEventListener('click', onPass);
+      document.getElementById('btn-end').addEventListener('click', onEnd);
+      document.getElementById('btn-reset').addEventListener('click', onReset);
+      document.getElementById('btn-sort-color').addEventListener('click', () => sortRack('color'));
+      document.getElementById('btn-sort-number').addEventListener('click', () => sortRack('number'));
+      document.getElementById('btn-validate').addEventListener('click', checkBoardValidity);
+
+      // 初期ステータス
+      document.getElementById('status').textContent = '配牌完了。タイルを場へドラッグ、または「Pass」で1枚ドローできます。';
+      Log.push('sys', 'ゲーム開始');
+    });
+  </script>
 </body>
 </html>
